@@ -2,6 +2,7 @@ import pkg from '@/../package.json';
 import { DB } from '@/util/constants';
 
 import { makeCustomKnex } from '../knex/factory';
+import { mapBinding } from './map-binding';
 
 const configs = {
   default: {
@@ -16,7 +17,8 @@ const configs = {
       options: {
         encrypt: false,
         enableArithAbort: false,
-        appName: pkg.name
+        appName: pkg.name,
+        mapBinding
       }
     },
     pool: {
