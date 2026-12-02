@@ -10,6 +10,8 @@ import {
   TraceLabels
 } from '@/util/observability/loggers/make-decorator/protocols';
 
+import { toTransportError } from '../utils/transport-error';
+
 type DecoratorOptions = {
   options: SpanOptions;
   params?: TraceLabels;
@@ -53,11 +55,7 @@ export class RequestAdapter implements HttpClient {
     this.axios.interceptors.response.use(undefined, (error) => {
       logger.log(error);
 
-      if (isCancel(error)) throw new Error('ABORTED_REQUEST');
-
-      if (!error.response) {
-        throw new Error('REQUEST_ERROR');
-      }
+      if (isCancel(error) || !error.response) throw toTransportError(error);
 
       return error.response;
     });
