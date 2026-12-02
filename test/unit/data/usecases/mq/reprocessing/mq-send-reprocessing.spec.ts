@@ -424,4 +424,44 @@ describe('MqSendReprocessing UseCase', () => {
       { ...payload.headers, 'x-delay': delays[0] }
     );
   });
+
+  const firstRetry = async (delays: number[], maxTries = 3) => {
+    const { sut, publishInExchangeServiceStub } = makeSut({
+      delays,
+      maxTries,
+      queueOptions: { queue: 'any_queue', exchange: 'any_exchange' }
+    });
+    const publish = jest.spyOn(
+      publishInExchangeServiceStub,
+      'publishInExchange'
+    );
+
+    await sut.reprocess({
+      middleware: 'any_middleware',
+      tries: null,
+      data: { payload: { headers: {} }, state: { reprocessing: {} } }
+    });
+
+    return publish.mock.calls[0] as unknown[];
+  };
+
+  it('Should not change the configured delays when completing them', async () => {
+    const delays = [1000];
+
+    const [, message] = await firstRetry(delays);
+
+    expect(delays).toEqual([1000]);
+    expect(message).toMatchObject({
+      reprocessing: { tries: { delays: [1000, 2000, 4000] } }
+    });
+  });
+
+  it('Should start from the default delay when none is configured', async () => {
+    const [, message, , headers] = await firstRetry([]);
+
+    expect(message).toMatchObject({
+      reprocessing: { tries: { delays: [1000, 2000, 4000] } }
+    });
+    expect(headers).toMatchObject({ 'x-delay': 1000 });
+  });
 });

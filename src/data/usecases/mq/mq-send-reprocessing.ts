@@ -3,6 +3,8 @@ import { PublishInExchangeService } from '@/data/protocols/mq/publish-in-exchang
 import { PublishInQueueService } from '@/data/protocols/mq/publish-in-queue';
 import { SendReprocessing } from '@/domain/usecases';
 
+const DEFAULT_DELAY = 1_000;
+
 export class MqSendReprocessing implements SendReprocessing {
   constructor(
     private readonly publishInExchangeService: PublishInExchangeService,
@@ -29,13 +31,15 @@ export class MqSendReprocessing implements SendReprocessing {
     const TRIES_SCALE = 1;
     const MINIMUM_DELAY_MULTIPLIER = 2;
     const MAX_TRIES = +this.maxTries;
-    const DELAYS = this.delays;
+    // A copy: completing the list must not change the shared configuration.
+    const DELAYS = [...this.delays];
 
-    if (DELAYS.length < MAX_TRIES)
-      for (let index = 0; DELAYS.length < MAX_TRIES; index += 1) {
-        const newDelay = DELAYS[DELAYS.length - 1] * MINIMUM_DELAY_MULTIPLIER;
-        DELAYS.push(newDelay);
-      }
+    // Without any configured delay the list starts at the default, never NaN.
+    if (DELAYS.length === 0 && MAX_TRIES > 0) DELAYS.push(DEFAULT_DELAY);
+
+    while (DELAYS.length < MAX_TRIES) {
+      DELAYS.push(DELAYS[DELAYS.length - 1] * MINIMUM_DELAY_MULTIPLIER);
+    }
 
     const tries = params.tries ?? {
       current: 1,
