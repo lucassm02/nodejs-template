@@ -60,30 +60,33 @@ function transformResponse(response: object[] | object) {
   return parseValue(response);
 }
 
-function resolveWrapper(resolve: (data: object | object[]) => void) {
-  return (data: object | object[]) => {
-    if (typeof data !== 'object') {
-      resolve(data);
-      return;
+function hasNestedColumns(data: unknown) {
+  const sample = Array.isArray(data) ? data[0] : data;
+
+  if (!sample || typeof sample !== 'object') return false;
+
+  return Object.keys(sample).some((key) => key.includes(DELIMITER));
+}
+
+// Nesting runs in postProcessResponse, which knex applies to every query of the
+// instance, including the ones made inside a transaction or without calling the
+// instance as a function.
+function withNestedResponse(config: k.Knex.Config): k.Knex.Config {
+  if (typeof config !== 'object') return config;
+
+  const { postProcessResponse } = config;
+
+  return {
+    ...config,
+    postProcessResponse(result, queryContext) {
+      const response = hasNestedColumns(result)
+        ? transformResponse(result)
+        : result;
+
+      return postProcessResponse
+        ? postProcessResponse(response, queryContext)
+        : response;
     }
-
-    const sample = Array.isArray(data) ? data[0] : data;
-
-    if (!sample) {
-      resolve(data);
-      return;
-    }
-
-    const doesTheSelectHaveNestedObjects = Object.keys(sample).some((key) =>
-      key.includes(DELIMITER)
-    );
-
-    if (!doesTheSelectHaveNestedObjects) {
-      resolve(data);
-      return;
-    }
-
-    resolve(transformResponse(data));
   };
 }
 
@@ -96,37 +99,8 @@ export function formattedSelectPlugin(knex: typeof k) {
   });
 
   const knexProxy = new Proxy(knex, {
-    apply(target, _, [arg]) {
-      const instanceOfKnex = target(arg);
-
-      return new Proxy(instanceOfKnex, {
-        apply(target, _, [arg]) {
-          const instanceOfQueryBuilder = target(arg);
-
-          return new Proxy(instanceOfQueryBuilder, {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            get(target: any, property) {
-              const method = target[property];
-
-              if (property === 'then') {
-                return new Proxy(method, {
-                  apply(target, thisArg, [resolve, reject]) {
-                    const result = target.call(
-                      thisArg,
-                      resolveWrapper(resolve),
-                      reject
-                    );
-
-                    return result;
-                  }
-                });
-              }
-
-              return method;
-            }
-          });
-        }
-      });
+    apply(target, _, [config]) {
+      return target(withNestedResponse(config));
     }
   });
 
