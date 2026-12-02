@@ -49,6 +49,7 @@ Novos projetos podem adicionar subchaves seguindo o mesmo padrao, por exemplo `A
 - `DB_CONFIG`: nome da configuracao Knex.
 - `DB_DIALECT`: dialect, normalmente `mssql`.
 - `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_PORT`: credenciais.
+- `DB_DATABASE`: opcional; banco em que a sessão abre. O SQL Server compila as consultas com o compatibility level dele; vazio ou ausente não entra na config da conexão e a sessão abre no banco padrão do login.
 - `DB_CONNECTION_TIMEOUT_MS`, `DB_MAX_POOL`, `DB_MIN_POOL`, `DB_IDLE_TIMEOUT_IN_MILLISECONDS`, `DB_REPEAT_INTERVAL_IN_MS`, `DB_CREATE_RETRY_INTERVAL_IN_MS`: ajustes de pool/conexao.
 
 ## MONGO

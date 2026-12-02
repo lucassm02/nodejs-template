@@ -77,7 +77,11 @@ export const DB = {
   HOST: process.env.DB_HOST || '',
   USERNAME: process.env.DB_USERNAME || '',
   PASSWORD: process.env.DB_PASSWORD || '',
-  PORT: +(() => process.env.DB_PORT || 1433)()
+  PORT: +(() => process.env.DB_PORT || 1433)(),
+  // Database the session opens in. Even when the queries name the database,
+  // SQL Server compiles them with the compatibility level (cardinality
+  // estimator) of the session database, which otherwise is the login default.
+  DATABASE: process.env.DB_DATABASE || ''
 };
 
 export const RABBIT = {

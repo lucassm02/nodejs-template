@@ -11,6 +11,7 @@ const configs = {
     connection: {
       host: DB.HOST,
       port: +DB.PORT,
+      ...(DB.DATABASE ? { database: DB.DATABASE } : {}),
       user: DB.USERNAME,
       password: DB.PASSWORD,
       requestTimeout: DB.CONNECTION_TIMEOUT_MS,

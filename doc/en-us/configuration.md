@@ -49,6 +49,7 @@ New projects can add sub-keys following the same pattern, e.g. `API_PAYMENT`, re
 - `DB_CONFIG`: Knex configuration name.
 - `DB_DIALECT`: dialect, typically `mssql`.
 - `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_PORT`: credentials.
+- `DB_DATABASE`: optional database the session opens in. SQL Server compiles queries with its compatibility level; when empty or absent it is left out of the connection config and the session opens in the login default database.
 - `DB_CONNECTION_TIMEOUT_MS`, `DB_MAX_POOL`, `DB_MIN_POOL`, `DB_IDLE_TIMEOUT_IN_MILLISECONDS`, `DB_REPEAT_INTERVAL_IN_MS`, `DB_CREATE_RETRY_INTERVAL_IN_MS`: pool/connection tuning.
 
 ## MONGO
