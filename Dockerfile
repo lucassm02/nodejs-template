@@ -19,7 +19,9 @@ RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 WORKDIR /home/node/app
 
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile --production=true
+# The yarn cache is never read at runtime. It is cleaned in the same RUN, or it
+# would stay in the install layer.
+RUN yarn install --frozen-lockfile --production=true && yarn cache clean
 
 COPY --from=builder --chown=node:node /home/node/app/dist ./dist
 
