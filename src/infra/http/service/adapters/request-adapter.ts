@@ -67,9 +67,31 @@ export class RequestAdapter implements HttpClient {
     result: decorators.result
   })
   async request(data: Data): Promise<HttpResponse> {
+    // The logger masks sensitive fields before writing.
+    logger.log({
+      level: 'debug',
+      message: 'REQUEST',
+      payload: {
+        baseUrl: this.axios.defaults.baseURL,
+        url: data.url,
+        method: data.method,
+        headers: data.headers,
+        body: data.body
+      }
+    });
+
     const axiosResponse = await this.axios({
       data: data?.body,
       ...data
+    });
+
+    logger.log({
+      level: 'debug',
+      message: 'RESPONSE',
+      payload: {
+        statusCode: axiosResponse.status,
+        body: axiosResponse.data
+      }
     });
 
     return {
