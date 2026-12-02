@@ -83,6 +83,7 @@ Novos projetos podem adicionar subchaves seguindo o mesmo padrao, por exemplo `A
 - `APM_SERVER_URL`: endpoint APM.
 - `APM_SECRET_TOKEN`: token.
 - `APM_ENVIRONMENT`: ambiente reportado.
+- `APM_CAPTURE_BODY`: `off` (padrão), `errors`, `transactions` ou `all`. O agente envia o corpo sem máscara, inclusive senha e dados de cartão.
 
 ## REPROCESSING
 

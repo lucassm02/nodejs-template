@@ -158,8 +158,10 @@ export const APM = {
 
     return value;
   })(),
+  // The agent sends bodies as received, without the masking applied to the logs:
+  // passwords and card data would be stored in Elastic. Off unless asked for.
   CAPTURE_BODY: (() => {
-    const DEFAULT = 'all';
+    const DEFAULT = 'off';
     const options = ['off', 'errors', 'transactions', 'all'] as const;
     const value = process.env.APM_CAPTURE_BODY;
 

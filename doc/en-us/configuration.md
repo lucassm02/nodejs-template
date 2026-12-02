@@ -83,6 +83,7 @@ New projects can add sub-keys following the same pattern, e.g. `API_PAYMENT`, re
 - `APM_SERVER_URL`: APM endpoint.
 - `APM_SECRET_TOKEN`: token.
 - `APM_ENVIRONMENT`: reported environment.
+- `APM_CAPTURE_BODY`: `off` (default), `errors`, `transactions` or `all`. The agent sends bodies unmasked, including passwords and card data.
 
 ## REPROCESSING
 
