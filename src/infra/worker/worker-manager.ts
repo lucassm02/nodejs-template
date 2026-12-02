@@ -133,7 +133,7 @@ export class WorkerManager {
     arg1: WorkerOptions,
     callbacks: (Job | Function)[]
   ): Promise<void> {
-    const { repeatInterval, name } = arg1;
+    const { repeatInterval, name, executionContext } = arg1;
 
     const enabled = arg1?.enabled ?? true;
 
@@ -165,8 +165,30 @@ export class WorkerManager {
       const { data, repeatInterval } = job.attrs;
       const payload = (data ?? {}) as Record<string, unknown>;
       const payloadToCamelCase = convertSnakeCaseKeysToCamelCase(payload);
-      const execution = this.taskHandler(name, repeatInterval, payload, () =>
-        jobAdapter(...callbacks)(payloadToCamelCase)
+      const execution = this.taskHandler(
+        name,
+        repeatInterval,
+        payload,
+        async () => {
+          if (!executionContext) {
+            await jobAdapter(...callbacks)(payloadToCamelCase);
+            return;
+          }
+
+          const properties = await executionContext({
+            documentId: String(job.attrs._id),
+            lastRunAt: job.attrs.lastRunAt,
+            nextRunAt: job.attrs.nextRunAt,
+            lastFinishedAt: job.attrs.lastFinishedAt
+          });
+          const current = (<Record<string, unknown>>payloadToCamelCase)
+            .properties as Record<string, unknown> | undefined;
+
+          await jobAdapter(...callbacks)({
+            ...payloadToCamelCase,
+            properties: { ...current, ...properties }
+          });
+        }
       );
 
       this.inFlight.add(execution);

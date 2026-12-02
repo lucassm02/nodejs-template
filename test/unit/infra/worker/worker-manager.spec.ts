@@ -224,6 +224,38 @@ describe('WorkerManager', () => {
       expect(agendaEveryMock).toHaveBeenCalledWith('1 minute', 'my-job', {});
     });
 
+    it('should merge the execution context into payload.properties', async () => {
+      const { sut } = makeSut();
+      const job = jest.fn();
+      const lastRunAt = new Date();
+      const executionContext = jest.fn().mockResolvedValue({ cursor: 10 });
+
+      sut.makeWorker({ name: 'resumable', executionContext }, job);
+      await sut.start();
+      const [, processor] = agendaDefineMock.mock.calls.at(-1)!;
+      await processor(
+        {
+          attrs: {
+            _id: 'abc',
+            lastRunAt,
+            data: { batch_size: 5, properties: { kept: true } }
+          }
+        },
+        jest.fn()
+      );
+
+      expect(executionContext).toHaveBeenCalledWith({
+        documentId: 'abc',
+        lastRunAt,
+        nextRunAt: undefined,
+        lastFinishedAt: undefined
+      });
+      expect(job).toHaveBeenCalledWith({
+        batchSize: 5,
+        properties: { kept: true, cursor: 10 }
+      });
+    });
+
     it('should define a worker without scheduling when no repeatInterval', async () => {
       const { sut } = makeSut();
 

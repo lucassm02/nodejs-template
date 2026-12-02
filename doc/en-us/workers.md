@@ -15,6 +15,10 @@ export default (manager: WorkerManager) => {
 
 `repeatInterval` is optional. Without it, the worker is defined but does not automatically schedule recurring execution.
 
+`executionContext` runs before each execution with `documentId`, `lastRunAt`, `nextRunAt` and `lastFinishedAt`, and what it returns is merged into `payload.properties`.
+
+On shutdown the manager waits for the running jobs; a job that starts meanwhile finishes with an error.
+
 ## Worker List
 
 `WORKER_LIST` controls loading:
