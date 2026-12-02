@@ -78,20 +78,20 @@ describe('ReprocessingRepository', () => {
   });
 
   describe('#get', () => {
-    it('should query with $or conditions when queue is provided', async () => {
+    it('should apply every informed filter and skip the empty ones', async () => {
       const { sut } = makeSut();
       const execMock = jest.fn().mockResolvedValueOnce([]);
       jest
         .spyOn(ReprocessingModel, 'find')
         .mockReturnValueOnce({ exec: execMock } as any);
 
-      await sut.get({ queue: 'test-queue' });
+      await sut.get({ queue: 'test-queue', exchange: 'ex', routingKey: '' });
 
-      expect(ReprocessingModel.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          $or: expect.arrayContaining([{ queue: 'test-queue' }])
-        })
-      );
+      expect(ReprocessingModel.find).toHaveBeenCalledWith({
+        queue: 'test-queue',
+        exchange: 'ex',
+        deleted_at: null
+      });
     });
 
     it('should include date range filter when initialDateTime and finalDateTime are provided', async () => {

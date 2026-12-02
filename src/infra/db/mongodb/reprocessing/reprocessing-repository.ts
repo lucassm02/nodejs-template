@@ -69,14 +69,15 @@ export class ReprocessingRepository
     finalDateTime,
     initialDateTime
   }: GetReprocessingDataRepository.Params): GetReprocessingDataRepository.Result {
-    const orConditions = [
-      queue !== undefined ? { queue } : null,
-      exchange !== undefined ? { exchange } : null,
-      routingKey !== undefined ? { routing_key: routingKey } : null
-    ].filter(Boolean);
+    // Every informed filter applies; an empty one is not a filter.
+    const filters = Object.entries({
+      queue,
+      exchange,
+      routing_key: routingKey
+    }).filter(([, value]) => value !== undefined && value !== '');
 
     const query: Record<string, unknown> = {
-      ...(orConditions.length > 0 ? { $or: orConditions } : {}),
+      ...Object.fromEntries(filters),
       deleted_at: null
     };
 
