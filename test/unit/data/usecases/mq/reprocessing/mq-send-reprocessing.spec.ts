@@ -464,4 +464,43 @@ describe('MqSendReprocessing UseCase', () => {
     });
     expect(headers).toMatchObject({ 'x-delay': 1000 });
   });
+
+  it('Should store an exhausted message without credential headers', async () => {
+    const { sut, saveReprocessingDataRepositoryStub } = makeSut({
+      delays: [1000],
+      maxTries: 1,
+      queueOptions: { queue: 'any_queue' }
+    });
+    const save = jest.spyOn(saveReprocessingDataRepositoryStub, 'save');
+    const headers = {
+      authorization: 'Bearer secret',
+      proxyAuthorization: 'secret',
+      Cookie: 'secret',
+      'x-api-key': 'secret',
+      traceId: 'abc'
+    };
+    const payload = {
+      body: { id: 1 },
+      headers,
+      properties: { headers: { Authorization: 'secret' } }
+    };
+    const tries = { current: 1, max: 1, delays: [1000] };
+
+    await sut.reprocess({
+      middleware: 'any_middleware',
+      tries,
+      data: { payload, state: { reprocessing: { tries } } }
+    });
+
+    const [saved] = save.mock.calls[0] as unknown[];
+    expect(JSON.stringify(saved)).not.toContain('secret');
+    expect(saved).toMatchObject({
+      message: {
+        reprocessing: {
+          data: { payload: { body: { id: 1 }, headers: { traceId: 'abc' } } }
+        }
+      }
+    });
+    expect(payload.headers).toBe(headers);
+  });
 });

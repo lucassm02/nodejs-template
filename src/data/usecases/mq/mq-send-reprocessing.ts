@@ -3,6 +3,8 @@ import { PublishInExchangeService } from '@/data/protocols/mq/publish-in-exchang
 import { PublishInQueueService } from '@/data/protocols/mq/publish-in-queue';
 import { SendReprocessing } from '@/domain/usecases';
 
+import { withoutCredentialHeaders } from './without-credential-headers';
+
 const DEFAULT_DELAY = 1_000;
 
 export class MqSendReprocessing implements SendReprocessing {
@@ -85,9 +87,15 @@ export class MqSendReprocessing implements SendReprocessing {
     tries.current += TRIES_SCALE;
 
     if (tries.current > tries.max) {
+      // The stored copy outlives the retries: it keeps no credential headers.
       await this.saveReprocessingDataRepository.save({
         exchange: this.queueOptions.exchange,
-        message: newPayload,
+        message: {
+          reprocessing: {
+            ...newPayload.reprocessing,
+            data: { payload: withoutCredentialHeaders(payload), state }
+          }
+        },
         routingKey: this.queueOptions.routingKey ?? '',
         queue: this.queueOptions.queue
       });

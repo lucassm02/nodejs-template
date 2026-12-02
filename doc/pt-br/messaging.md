@@ -34,6 +34,8 @@ Use usecases em `src/data/usecases/mq` e factories em `src/main/factories/usecas
 
 O modulo de reprocessing permite salvar payloads com erro e republicar posteriormente. Configure tentativas e delays com `REPROCESSING_*`.
 
+A copia gravada quando as tentativas acabam nao guarda headers de credencial (`Authorization`, `Proxy-Authorization`, `Cookie`, `X-Api-Key`); o consumer nao pode depender deles na republicacao. Nao coloque credencial no estado: ele e gravado como esta.
+
 ## Selecao De Consumers
 
 `CONSUMER_LIST` permite carregar apenas parte dos consumers:

@@ -34,6 +34,8 @@ Use usecases in `src/data/usecases/mq` and factories in `src/main/factories/usec
 
 The reprocessing module lets you save payloads that errored and republish them later. Configure attempts and delays with `REPROCESSING_*`.
 
+The copy stored when the attempts run out keeps no credential headers (`Authorization`, `Proxy-Authorization`, `Cookie`, `X-Api-Key`), so a consumer must not depend on them when it is republished. Keep credentials out of the state too: it is stored as it is.
+
 ## Consumer Selection
 
 `CONSUMER_LIST` lets you load only a subset of consumers:
