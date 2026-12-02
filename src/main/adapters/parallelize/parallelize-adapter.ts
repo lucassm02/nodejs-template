@@ -7,10 +7,10 @@ interface Handler {
 type HandlerOrFunction = Handler | Function;
 
 export type ParallelizeMode =
-  | 'allSettled' // all run, always advances — failures are ignored
-  | 'all' // all run, advances only if all succeed — first failure stops the flow
-  | 'race' // advances/fails as soon as any handler completes (success or failure)
-  | 'any'; // advances as soon as any handler succeeds — fails only if all fail
+  | 'all' // default: waits for all; fails if any fails; advances if all called next
+  | 'allSettled' // waits for all and ignores failures
+  | 'race' // settles with the first handler to complete (success or failure)
+  | 'any'; // settles with the first success; fails only if all fail
 
 export type ParallelizeOptions = {
   mode?: ParallelizeMode;
@@ -26,23 +26,41 @@ function isParallelizeOptions(
   return typeof arg !== 'function' && !('handle' in (arg as object));
 }
 
-function resolveByMode(
-  promises: Promise<unknown>[],
+type BranchResult = { value: unknown; advanced: boolean };
+
+// The results that decide what happens after the branches.
+async function resolveByMode(
+  promises: Promise<BranchResult>[],
   mode: ParallelizeMode
-): Promise<unknown> {
-  switch (mode) {
-    case 'all':
-      return Promise.all(promises);
-    case 'race':
-      return Promise.race(promises);
-    case 'any':
-      return Promise.any(promises);
-    case 'allSettled':
-    default:
-      return Promise.allSettled(promises);
+): Promise<BranchResult[]> {
+  if (mode === 'race') return [await Promise.race(promises)];
+  if (mode === 'any') return [await Promise.any(promises)];
+
+  // Both wait for every branch: a branch already running is never left behind.
+  const results = await Promise.allSettled(promises);
+
+  if (mode === 'all') {
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+    }
   }
+
+  return results.flatMap((result) =>
+    result.status === 'fulfilled' ? [result.value] : []
+  );
 }
 
+/**
+ * Runs independent branches at the same time and joins them. Use it only for
+ * independent work: a branch already started always runs to the end, nothing
+ * here cancels the effects it requested.
+ *
+ * After the branches the mode waits for:
+ * 1. a failure is thrown (not in `allSettled`) and `next` is not called;
+ * 2. otherwise, the first value returned by a branch (an early response, in
+ *    declaration order) is returned and `next` is not called;
+ * 3. otherwise `next` is called once, if every successful branch called its own.
+ */
 export function parallelize(
   options: ParallelizeOptions,
   handler: HandlerOrFunction,
@@ -62,7 +80,7 @@ export function parallelize(
     ? rest
     : [arg1 as HandlerOrFunction, ...rest];
 
-  const mode: ParallelizeMode = options.mode ?? 'allSettled';
+  const mode: ParallelizeMode = options.mode ?? 'all';
 
   return async (...args: unknown[]) => {
     const next = <Middleware.Next>args.find((arg) => typeof arg === 'function');
@@ -74,16 +92,31 @@ export function parallelize(
     const indexOfNext = args.indexOf(next);
     const indexOfStatehook = args.indexOf(stateHook);
 
-    const noop = () => {};
-    args[indexOfNext] = noop;
+    const promises = toResolveMiddlewares.map(async (branch) => {
+      let advanced = false;
+      const branchNext = () => {
+        advanced = true;
+      };
+      const branchArgs = [...args];
+      branchArgs[indexOfNext] = branchNext;
 
-    const promises = toResolveMiddlewares.map((handler) => {
-      if (typeof handler === 'function') return handler(...args);
-      return handler.handle(args[indexOfPayload], args[indexOfStatehook], noop);
+      const value =
+        typeof branch === 'function'
+          ? await branch(...branchArgs)
+          : await branch.handle(
+              branchArgs[indexOfPayload],
+              branchArgs[indexOfStatehook],
+              branchNext
+            );
+
+      return { value, advanced };
     });
 
-    await resolveByMode(promises, mode);
+    const results = await resolveByMode(promises, mode);
+    const response = results.find((result) => result.value);
 
-    return next();
+    if (response) return response.value;
+
+    if (results.every((result) => result.advanced)) return next();
   };
 }

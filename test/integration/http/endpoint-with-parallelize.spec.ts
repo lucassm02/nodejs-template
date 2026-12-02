@@ -44,7 +44,12 @@ describe('Endpoint with parallelize ', () => {
 
     router.get(
       '/parallelize',
-      parallelize(beCalledFunction, mockMiddleware, beCalledFunctionToThrow),
+      parallelize(
+        { mode: 'allSettled' },
+        beCalledFunction,
+        mockMiddleware,
+        beCalledFunctionToThrow
+      ),
       (_request, reply, _next, [state]) => {
         sutState = state;
         return reply.send({

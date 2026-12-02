@@ -32,7 +32,7 @@ export default (route: Route) => {
 - `request-validation-adapter`: valida `body`, `params`, `query` e `headers`.
 - `request-websocket-validation-adapter`: equivalente para websocket.
 - `http-logger-adapter`: integra logging HTTP.
-- `parallelize-adapter`: executa callbacks independentes em paralelo.
+- `parallelize-adapter`: executa callbacks independentes em paralelo. Por padrão (`mode: 'all'`) espera todos, lança se algum falhar, devolve a primeira resposta antecipada e só avança se todos chamarem `next`; `allSettled` ignora falhas; `race` e `any` decidem pelo primeiro.
 
 ## Validacao De Request
 
