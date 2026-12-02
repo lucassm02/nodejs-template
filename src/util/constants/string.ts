@@ -12,6 +12,14 @@ export const DICTIONARY = {
       OK: '{value} com sucesso.',
       BAD_REQUEST: 'Por favor, valide os dados e tente novamente.',
       UNAUTHORIZED: 'Você não tem permissão para acessar esse conteúdo.',
+      DEDUPLICATION_KEY: {
+        INVALID:
+          'O header "Deduplication-Key" deve ter de 1 a 255 caracteres visíveis, sem espaços',
+        DUPLICATE:
+          'A chave de deduplicação informada já foi utilizada. Use uma chave nova para uma nova operação',
+        UNAVAILABLE:
+          'Não foi possível validar a chave de deduplicação. Tente novamente'
+      },
       REQUEST_LOCK: {
         BUSY: 'Já existe uma operação em andamento para este recurso. Tente novamente em instantes',
         UNAVAILABLE: 'Não foi possível iniciar a operação. Tente novamente'
