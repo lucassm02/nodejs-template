@@ -60,6 +60,8 @@ Use `--secrets` para adicionar outras variaveis.
 
 `--scan-routes` inspeciona rotas do projeto e inclui paths no values Helm. Rotas como `/health` e `/examples` sao ignoradas pelo gerador.
 
+Com `--scan-routes` e `SERVER_SOCKET_HANDSHAKE_PATH` definido, o gerador também expõe o caminho do handshake e liga a afinidade por cookie no ingress-nginx, necessária ao Socket.IO com mais de uma réplica.
+
 ## Sonar
 
 ```bash

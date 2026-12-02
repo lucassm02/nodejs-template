@@ -312,3 +312,31 @@ export const makeIngressHosts = (routes, environment, baseUrl) => {
 
   return hosts.map((host) => ({ host, paths }));
 };
+
+// Socket.IO behind more than one replica: the long-polling handshake must always
+// reach the same pod, or the server answers "Session ID unknown". Expose the
+// handshake path and pin each client to a pod with an ingress-nginx cookie.
+export const addSocketIngress = (ingress, handshakePath, appName, hosts) => {
+  const socketPath = { path: handshakePath, pathType: 'Prefix' };
+  const current = ingress.hosts.length
+    ? ingress.hosts
+    : hosts.map((host) => ({ host, paths: [] }));
+
+  return {
+    ...ingress,
+    enabled: current.length > 0,
+    annotations: {
+      ...ingress.annotations,
+      'nginx.ingress.kubernetes.io/affinity': 'cookie',
+      'nginx.ingress.kubernetes.io/session-cookie-name': `${appName}-affinity`,
+      'nginx.ingress.kubernetes.io/session-cookie-path': '/',
+      'nginx.ingress.kubernetes.io/session-cookie-samesite': 'None',
+      'nginx.ingress.kubernetes.io/session-cookie-secure': 'true',
+      'nginx.ingress.kubernetes.io/session-cookie-max-age': '600'
+    },
+    hosts: current.map(({ host, paths }) => ({
+      host,
+      paths: [...paths, socketPath]
+    }))
+  };
+};

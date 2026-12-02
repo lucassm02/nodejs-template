@@ -14,6 +14,7 @@ import {
   generateHelmRequiredVariablesFromEnv,
   getGitlabContainerRegisterUrl,
   makeIngressHosts,
+  addSocketIngress,
   getProjectRoutes
 } from './util.mjs';
 
@@ -76,6 +77,15 @@ export const handler = async (environment, scanRoutes, secrets = []) => {
       environment,
       envValues.SERVER_BASE_URI
     );
+
+    if (envValues.SERVER_SOCKET_HANDSHAKE_PATH) {
+      manifest.ingress = addSocketIngress(
+        manifest.ingress,
+        envValues.SERVER_SOCKET_HANDSHAKE_PATH,
+        k8sName,
+        VALUES.INGRESS_HOSTS
+      );
+    }
   }
 
   if (

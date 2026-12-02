@@ -60,6 +60,8 @@ Use `--secrets` to add other variables.
 
 `--scan-routes` inspects the project's routes and includes paths in the Helm values. Routes such as `/health` and `/examples` are ignored by the generator.
 
+With `--scan-routes` and `SERVER_SOCKET_HANDSHAKE_PATH` set, the generator also exposes the handshake path and enables cookie affinity on ingress-nginx, which Socket.IO needs behind more than one replica.
+
 ## Sonar
 
 ```bash
