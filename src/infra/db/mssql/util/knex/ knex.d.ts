@@ -33,6 +33,7 @@ declare module 'knex' {
       _turbo?: boolean;
       turbo<TRecord, TResult>(): KnexOriginal.QueryBuilder<TRecord, TResult>;
       noLock<TRecord, TResult>(): KnexOriginal.QueryBuilder<TRecord, TResult>;
+      whereVarchar(column: string, value: string | number | null): this;
       noLockFrom<TRecord, TResult>(
         from: string
       ): KnexOriginal.QueryBuilder<TRecord, TResult>;

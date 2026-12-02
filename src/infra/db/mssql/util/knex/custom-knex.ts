@@ -6,7 +6,8 @@ import {
   formattedSelectPlugin,
   noLockPlugin,
   sqLitePlusPlugin,
-  turboPlugin
+  turboPlugin,
+  whereVarcharPlugin
 } from './extensions';
 
 const require = createRequire(__filename);
@@ -59,6 +60,7 @@ export class CustomKnex {
     const knexFactory = resolveKnexFactory(k);
 
     this.knex = noLockPlugin(knexFactory);
+    this.knex = whereVarcharPlugin(this.knex);
     this.knex = dateToStringInterceptorPlugin(this.knex);
     this.knex = formattedSelectPlugin(this.knex);
     this.knex = sqLitePlusPlugin(this.knex);
