@@ -72,8 +72,8 @@ describe('Date Utility Functions', () => {
   });
 
   it('sumBusinessDays should add the specified number of business days to the date', () => {
-    const startDate = new Date('2024-01-10');
-    const expectedDate = new Date('2024-01-13');
+    const startDate = new Date('2024-01-10T12:00:00');
+    const expectedDate = new Date('2024-01-15T12:00:00');
     expect(sumBusinessDays(startDate, 3)).toEqual(expectedDate);
   });
 
