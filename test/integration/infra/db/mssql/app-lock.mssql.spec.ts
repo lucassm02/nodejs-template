@@ -1,6 +1,9 @@
 import { Knex } from 'knex';
 
-import { acquireTransactionLock } from '@/infra/db/mssql/util/transaction';
+import {
+  acquireTransactionLock,
+  runInTransaction
+} from '@/infra/db/mssql/util/transaction';
 import { startEphemeralMssql } from '@/test/util/ephemeral-mssql';
 
 describe('Application locks on SQL Server', () => {
@@ -35,5 +38,34 @@ describe('Application locks on SQL Server', () => {
       acquireTransactionLock(second, 'order:1', { timeoutMs: 200 })
     ).resolves.toBeUndefined();
     await second.rollback();
+  });
+
+  it('retries the transaction chosen as a deadlock victim', async () => {
+    let attempts = 0;
+    let arrived = 0;
+    let release!: () => void;
+    const bothHoldTheFirstLock = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const lockBoth = (first: string, second: string) =>
+      runInTransaction(
+        db,
+        async (trx) => {
+          attempts += 1;
+          await acquireTransactionLock(trx, first);
+          arrived += 1;
+          if (arrived === 2) release();
+          await bothHoldTheFirstLock;
+          await acquireTransactionLock(trx, second);
+          return 'done';
+        },
+        { deadlockRetries: 3 }
+      );
+
+    await expect(
+      Promise.all([lockBoth('a', 'b'), lockBoth('b', 'a')])
+    ).resolves.toEqual(['done', 'done']);
+    expect(attempts).toBeGreaterThan(2);
   });
 });

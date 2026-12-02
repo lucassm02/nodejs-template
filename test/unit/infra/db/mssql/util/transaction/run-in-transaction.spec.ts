@@ -60,4 +60,42 @@ describe('runInTransaction', () => {
     ).rejects.toThrow('WORK_FAILED');
     expect(transaction.rollback).toHaveBeenCalled();
   });
+
+  const deadlock = Object.assign(new Error('victim'), { number: 1205 });
+
+  it('does not retry a deadlock unless asked to', async () => {
+    const work = jest.fn().mockRejectedValue(deadlock);
+
+    await expect(runInTransaction(db, work)).rejects.toBe(deadlock);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs a deadlock victim again, up to the limit', async () => {
+    const work = jest.fn().mockRejectedValue(deadlock);
+
+    await expect(
+      runInTransaction(db, work, { deadlockRetries: 2 })
+    ).rejects.toBe(deadlock);
+    expect(work).toHaveBeenCalledTimes(3);
+  });
+
+  it('returns the result of a retry that succeeds', async () => {
+    const work = jest
+      .fn()
+      .mockRejectedValueOnce(deadlock)
+      .mockResolvedValue('done');
+
+    await expect(
+      runInTransaction(db, work, { deadlockRetries: 2 })
+    ).resolves.toBe('done');
+  });
+
+  it('does not retry other errors', async () => {
+    const work = jest.fn().mockRejectedValue(new Error('WORK_FAILED'));
+
+    await expect(
+      runInTransaction(db, work, { deadlockRetries: 2 })
+    ).rejects.toThrow('WORK_FAILED');
+    expect(work).toHaveBeenCalledTimes(1);
+  });
 });
