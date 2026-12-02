@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- SQL Server helpers: `runInTransaction` with opt-in deadlock retry, `transactionOf`, a per-record application lock and a guard test against table locks.
+- Opt-in request lock and `Deduplication-Key` middlewares.
+- `whereVarchar` and the optional `DB_DATABASE` setting.
+- `yarn test:mssql`, which runs suites against a throwaway SQL Server.
+- Worker `executionContext`.
+- Transport phase (`BEFORE_SEND` or `UNKNOWN`) on HTTP request errors, and debug logs of outgoing requests.
+- Socket.IO ingress settings in the Helm generator.
+
+### Changed
+
+- **Breaking:** `parallelize` defaults to `all`: failures and early responses are no longer ignored.
+- **Breaking:** `APM_CAPTURE_BODY` defaults to `off`.
+- **Breaking:** reprocessing listing filters are combined instead of united.
+- Invalid or prototype-poisoning JSON answers 400.
+- ASCII text parameters are sent to SQL Server as `VARCHAR`.
+- Node.js 26 LTS and a smaller runtime image.
+- The Sonar workflow uses the pinned `sonarqube-scan-action`.
+
+### Fixed
+
+- `formattedSelect` inside transactions, `noLock` on joins and repeated calls, and milliseconds on written dates.
+- Missing state dependencies now stop the handler.
+- Failed decorated calls are logged.
+- Ordered shutdown that closes the SQL pools; workers finish their running jobs.
+- Reprocessing no longer mutates the configured delays, stores credential headers or breaks on an import cycle.
+- APM spans without a name.
+- Tests no longer read the local `.env`.
+
 ## [2.4.1] - 2025-12-03
 
 ### Changed
