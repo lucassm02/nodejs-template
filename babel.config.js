@@ -1,6 +1,6 @@
 module.exports = {
   presets: [
-    ['@babel/preset-env', { targets: { node: '24' }, modules: false }],
+    ['@babel/preset-env', { targets: { node: '26' }, modules: false }],
     '@babel/preset-typescript'
   ],
   plugins: [

@@ -1,4 +1,7 @@
-FROM node:24.15.0-slim AS builder
+FROM node:26.13.1-slim AS builder
+
+# The node images stopped bundling Yarn v1 as of Node.js 26.
+RUN npm install --global yarn@1.22.22 && npm cache clean --force
 
 WORKDIR /home/node/app
 
@@ -10,11 +13,13 @@ COPY --chown=node:node . .
 
 RUN yarn build
 
-FROM node:24.15.0-slim
+FROM node:26.13.1-slim
 LABEL maintainer="Santos <lucassm02@gmail.com.br>"
 
 ENV TZ=America/Sao_Paulo
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+RUN npm install --global yarn@1.22.22 && npm cache clean --force
 
 WORKDIR /home/node/app
 
