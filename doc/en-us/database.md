@@ -27,6 +27,25 @@ The template ships with models for:
 
 Transaction utilities live in `src/util/db` and protocols in `src/data/protocols/util/transaction`. Use transactions when an operation needs to coordinate multiple writes.
 
+### SQL Server transactions and locks
+
+Helpers in `src/infra/db/mssql/util/transaction`:
+
+- `runInTransaction(connection, work, { deadlockRetries })`: commits or rolls back and never replaces the error of the work. Retry deadlocks only when the work has no effect outside the database.
+- `transactionOf(connection)`: refuses the pool connection in writes that belong to a unit of work.
+- `acquireTransactionLock(trx, makeLockResource(scope, ids))`: serializes work on one record with `sp_getapplock`, for at most 15 s. Do not lock tables or key ranges (`UPDLOCK`, `HOLDLOCK`, `SERIALIZABLE`); `test/unit/infra/db/mssql/no-table-locks.spec.ts` enforces it.
+
+Opt-in route middlewares (`src/main/factories/middlewares/request-guard`):
+
+- `makeRequestLockMiddleware(scope, routeParam)`: answers 409 while another request writes the same resource.
+- `makeDeduplicationKeyMiddleware(route)`: refuses a repeated `Deduplication-Key` header. Run `script/sql/create-deduplication-key.sql` first.
+
+### SQL Server queries
+
+- ASCII text parameters are sent as `VARCHAR` (`mapBinding`), so lookups on `VARCHAR` columns can seek. For other text against a `VARCHAR` column use `whereVarchar(column, value)`.
+- `noLock()` is a dirty read: never use it for a read that decides a write.
+- `yarn test:mssql` runs the `*.mssql.spec.ts` suites against a throwaway SQL Server (Docker, or `TEST_MSSQL_HOST`/`PORT`/`PASSWORD`).
+
 ## Test Migrations and Seeds
 
 Files in `test/migrations` and `test/seed` exist to prepare the database for integration/e2e tests when needed.
