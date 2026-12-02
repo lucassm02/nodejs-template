@@ -6,8 +6,28 @@ import { rabbitMqServer } from '@/infra/mq/utils';
 import { overrideState } from '@/job/util';
 import { REPROCESSING } from '@/util';
 
-const mqServer = rabbitMqServer();
-const reprocessingRepository = new ReprocessingRepository();
+// Built lazily, not at module scope: rabbitmq-server imports @/main/adapters,
+// which imports this file, so building them while loading closes an import cycle
+// in which rabbitMqServer is still undefined.
+let reprocessingRepository: ReprocessingRepository | undefined;
+
+const makeMqSendReprocessing = (
+  queueOptions: ConstructorParameters<typeof MqSendReprocessing>[3],
+  maxTries: number,
+  delays: number[]
+) => {
+  const mqServer = rabbitMqServer();
+  reprocessingRepository ??= new ReprocessingRepository();
+
+  return new MqSendReprocessing(
+    mqServer,
+    mqServer,
+    reprocessingRepository,
+    queueOptions,
+    maxTries,
+    delays
+  );
+};
 
 const skipMiddleware = (
   reprocessingState: any,
@@ -68,15 +88,6 @@ export function reprocessing(options: Options = {}) {
           routingKey: payload.fields.routingKey
         };
 
-        const mqSendReprocessing = new MqSendReprocessing(
-          mqServer,
-          mqServer,
-          reprocessingRepository,
-          { queue: payload.fields.queue, ...queueOptions },
-          maxTries,
-          delays
-        );
-
         try {
           normalizeReprocessingPayload(payload, [state, setState]);
 
@@ -96,7 +107,11 @@ export function reprocessing(options: Options = {}) {
           return result;
         } catch (error) {
           if (!REPROCESSING.ENABLED || options.normalizeOnly) return;
-          await mqSendReprocessing.reprocess({
+          await makeMqSendReprocessing(
+            { queue: payload.fields.queue, ...queueOptions },
+            maxTries,
+            delays
+          ).reprocess({
             middleware: target.constructor.name,
             tries: state?.reprocessing?.tries,
             progress: {
@@ -122,15 +137,6 @@ export function reprocessing(options: Options = {}) {
         routingKey: payload.fields.routingKey
       };
 
-      const mqSendReprocessing = new MqSendReprocessing(
-        mqServer,
-        mqServer,
-        reprocessingRepository,
-        { queue: payload.fields.queue, ...queueOptions },
-        maxTries,
-        delays
-      );
-
       try {
         normalizeReprocessingPayload(payload, [state, setState]);
 
@@ -150,7 +156,11 @@ export function reprocessing(options: Options = {}) {
         return result;
       } catch (error) {
         if (!REPROCESSING.ENABLED || options.normalizeOnly) return;
-        await mqSendReprocessing.reprocess({
+        await makeMqSendReprocessing(
+          { queue: payload.fields.queue, ...queueOptions },
+          maxTries,
+          delays
+        ).reprocess({
           middleware: target.constructor.name,
           tries: state?.reprocessing?.tries,
           progress: {
