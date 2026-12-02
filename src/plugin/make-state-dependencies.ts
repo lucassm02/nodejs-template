@@ -24,7 +24,11 @@ export function makeStateDependencies<SharedState>({
       const originalHandler = descriptor.value;
       const isAsync = originalHandler.constructor.name === 'AsyncFunction';
 
-      function validate(...args: any[]) {
+      type Validation =
+        | { interrupted: false }
+        | { interrupted: true; result: unknown };
+
+      function validate(...args: any[]): Validation {
         for (const index in dependencies) {
           const DEPENDENCY_NAME = dependencies[index];
 
@@ -42,14 +46,18 @@ export function makeStateDependencies<SharedState>({
             logger.log(error);
 
             if (trowException) throw error;
-            if (exceptionHandler) return exceptionHandler(error);
+
+            return { interrupted: true, result: exceptionHandler?.(error) };
           }
         }
+
+        return { interrupted: false };
       }
 
       if (isAsync) {
         descriptor.value = async function (...args: any[]) {
-          validate(...args);
+          const validation = validate(...args);
+          if (validation.interrupted) return validation.result;
           return originalHandler.apply(this, args);
         };
 
@@ -57,7 +65,8 @@ export function makeStateDependencies<SharedState>({
       }
 
       descriptor.value = function (...args: any[]) {
-        validate(...args);
+        const validation = validate(...args);
+        if (validation.interrupted) return validation.result;
         return originalHandler.apply(this, args);
       };
 

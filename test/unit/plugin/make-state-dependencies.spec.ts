@@ -44,9 +44,8 @@ describe('Make StateDependenciesDecorator Function', () => {
     const state = {};
     const decoratorResult = decoratorValue.value('any_value', state);
 
-    const expected = 'result value';
     const logError = new Error('MISSING_DEPENDENCY: any_key at Object method ');
-    expect(decoratorResult).toBe(expected);
+    expect(decoratorResult).toBeUndefined();
     expect(logSpy).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(logError);
   });
@@ -111,4 +110,27 @@ describe('Make StateDependenciesDecorator Function', () => {
     expect(logSpy).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(logError);
   });
+
+  // Real functions: the guard tells sync from async by the original handler.
+  const calls = jest.fn();
+
+  it.each([
+    ['sync', () => calls()],
+    ['async', async () => calls()]
+  ])(
+    'should answer with the exceptionHandler and skip a %s handler',
+    async (_kind, handler) => {
+      jest.spyOn(logger, 'log').mockReturnValueOnce();
+      const decorator = makeStateDependencies<{ any_key: 'any_key' }>({
+        trowException: false,
+        exceptionHandler: () => 'handled'
+      });
+      const descriptor = decorator(['any_key'])({}, '', { value: handler });
+
+      const result = await descriptor.value('any_value', [{}, jest.fn()]);
+
+      expect(result).toBe('handled');
+      expect(calls).not.toHaveBeenCalled();
+    }
+  );
 });
