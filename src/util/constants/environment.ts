@@ -84,6 +84,16 @@ export const DB = {
   DATABASE: process.env.DB_DATABASE || ''
 };
 
+// Request locks use a pool of their own: each one holds a connection while the
+// request is served.
+export const REQUEST_LOCK = {
+  POOL_MAX: +(() => process.env.REQUEST_LOCK_POOL_MAX || 10)(),
+  ACQUIRE_CONNECTION_TIMEOUT_MS: +(() =>
+    process.env.REQUEST_LOCK_ACQUIRE_CONNECTION_TIMEOUT_MS || 2000)(),
+  // Longest a lock is held, even if the request is still running.
+  MAX_HOLD_MS: +(() => process.env.REQUEST_LOCK_MAX_HOLD_MS || 15000)()
+};
+
 export const RABBIT = {
   ENABLED: stringToBoolean(process.env.RABBIT_ENABLED) ?? false,
   USER: process.env.RABBIT_USER || '',

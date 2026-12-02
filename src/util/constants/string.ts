@@ -12,6 +12,10 @@ export const DICTIONARY = {
       OK: '{value} com sucesso.',
       BAD_REQUEST: 'Por favor, valide os dados e tente novamente.',
       UNAUTHORIZED: 'Você não tem permissão para acessar esse conteúdo.',
+      REQUEST_LOCK: {
+        BUSY: 'Já existe uma operação em andamento para este recurso. Tente novamente em instantes',
+        UNAVAILABLE: 'Não foi possível iniciar a operação. Tente novamente'
+      },
       INTERNAL_SERVER_ERROR:
         'Ops. Ocorreu um erro em nossos servidores. Tente novamente mais tarde.',
       NOT_FOUND: '{value} não encontrado(a).',

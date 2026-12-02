@@ -57,6 +57,16 @@ export const conflict = (message: string, error?: any, options?: Option) => ({
   }
 });
 
+export const serviceUnavailable = (message: string, options?: Option) => ({
+  statusCode: 503,
+  ...(options && { options }),
+  body: {
+    message,
+    payload: {},
+    error: [{ message }]
+  }
+});
+
 export const badRequest = (error?: any, options?: Option) => ({
   statusCode: 400,
   ...(options && { options }),
