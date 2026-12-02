@@ -84,4 +84,67 @@ describe('makeDecorator', () => {
       expect(logger).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('failed calls', () => {
+    const failure = Object.assign(new Error('boom'), { config: 'secret' });
+
+    const decorateWith = (value: Function) => {
+      const sut = makeSut();
+      const descriptor: PropertyDescriptor = { value };
+      sut.decorate({ options: { name: 'test-method' } })(
+        {},
+        'methodName',
+        descriptor
+      );
+      return { ...sut, descriptor };
+    };
+
+    const expectFailureLogged = (logger: jest.Mock) => {
+      expect(logger).toHaveBeenCalledTimes(1);
+      const [{ error }] = logger.mock.calls[0];
+      expect(error).toEqual({
+        name: 'Error',
+        message: 'boom',
+        stack: failure.stack
+      });
+    };
+
+    it('logs and rethrows the error of an async method', async () => {
+      const { descriptor, logger } = decorateWith(async () => {
+        throw failure;
+      });
+
+      await expect(descriptor.value()).rejects.toBe(failure);
+      expectFailureLogged(logger);
+    });
+
+    it('logs and rethrows the error of a sync method', () => {
+      const { descriptor, logger } = decorateWith(() => {
+        throw failure;
+      });
+
+      expect(() => descriptor.value()).toThrow(failure);
+      expectFailureLogged(logger);
+    });
+
+    it('logs the rejection of a sync method returning a promise', async () => {
+      const { descriptor, logger } = decorateWith(() =>
+        Promise.reject(failure)
+      );
+
+      await expect(descriptor.value()).rejects.toBe(failure);
+      expectFailureLogged(logger);
+    });
+
+    it('keeps the original error when the logger fails', async () => {
+      const { descriptor, logger } = decorateWith(async () => {
+        throw failure;
+      });
+      logger.mockImplementation(() => {
+        throw new Error('LOGGER_DOWN');
+      });
+
+      await expect(descriptor.value()).rejects.toBe(failure);
+    });
+  });
 });
