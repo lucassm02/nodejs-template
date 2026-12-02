@@ -21,6 +21,7 @@ import {
 import { getArgs } from './cli';
 import { getMongooseConnection } from './util/get-mongoose-connection';
 import { getRabbitmqConnection } from './util/get-rabbitmq-connection';
+import { makeGracefulShutdown } from './util/graceful-shutdown';
 import { setMemcachedConnection } from './util/set-memcached-connection';
 import type { AgendaDashboard } from './agendash';
 
@@ -163,78 +164,56 @@ export async function bootstrap() {
       'offline'
     );
 
-    async function gracefulShutdown() {
-      try {
-        setTimeout(() => {
-          process.exit(0);
-        }, SHUTDOWN_TIMEOUT);
+    const gracefulShutdown = makeGracefulShutdown(
+      [
+        {
+          // First what brings work in. Workers may still publish and query
+          // while they stop, so their dependencies close afterwards.
+          name: 'server and worker',
+          run: async () => {
+            const stopping: Promise<unknown>[] = [];
 
-        if (String(process.env.NODE_ENV).toUpperCase() !== 'PRODUCTION') {
-          process.exit(0);
+            if (ENABLED_SERVICES.SERVER) {
+              const { webServer } = await import('./web-server');
+              stopping.push(webServer.close());
+            }
+            if (worker) stopping.push(worker.stop());
+
+            const results = await Promise.allSettled(stopping);
+            for (const result of results) {
+              if (result.status === 'rejected') throw result.reason;
+            }
+          }
+        },
+        { name: 'agenda dashboard', run: () => agendaDashboard?.close() },
+        { name: 'rabbitmq', run: () => rabbitServer?.stop() },
+        {
+          name: 'mongoose',
+          run: async () => {
+            if (!mongoose) return;
+
+            await Promise.all([
+              InputAndOutputLogRepository.flush(),
+              LogRepository.flush()
+            ]);
+            await mongoose.disconnect();
+          }
+        },
+        { name: 'memcached', run: () => cacheServer?.disconnect() },
+        {
+          name: 'sql',
+          run: async () => {
+            if (!DB.ENABLED) return;
+
+            const { closeSqlConnections } = await import(
+              './util/close-sql-connections'
+            );
+            await closeSqlConnections();
+          }
         }
-
-        if (ENABLED_SERVICES.SERVER) {
-          const { webServer } = await import('./web-server');
-
-          await webServer.close();
-          logger.log({
-            level: 'info',
-            message: 'Server interrupted'
-          });
-        }
-
-        if (worker) {
-          await worker.stop();
-        }
-
-        if (agendaDashboard) {
-          await agendaDashboard.close();
-          logger.log({
-            level: 'info',
-            message: 'Agenda Dashboard interrupted'
-          });
-        }
-
-        if (rabbitServer) {
-          await rabbitServer.stop();
-        }
-
-        logger.log({
-          level: 'info',
-          message: 'RabbitMq connection closed'
-        });
-
-        if (mongoose) {
-          await Promise.all([
-            InputAndOutputLogRepository.flush(),
-            LogRepository.flush()
-          ]);
-
-          await mongoose.disconnect();
-
-          logger.log(
-            {
-              level: 'info',
-              message: 'Mongoose connection closed'
-            },
-            'offline'
-          );
-        }
-
-        if (cacheServer) {
-          cacheServer.disconnect();
-          logger.log({
-            level: 'info',
-            message: 'Memcached connection closed'
-          });
-        }
-
-        process.exit(0);
-      } catch (error) {
-        logger.log(error);
-        process.exit(1);
-      }
-    }
+      ],
+      { timeoutMs: SHUTDOWN_TIMEOUT }
+    );
 
     process.on('SIGINT', gracefulShutdown);
     process.on('SIGTERM', gracefulShutdown);
