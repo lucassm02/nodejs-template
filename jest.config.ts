@@ -18,6 +18,7 @@ export default {
     '/util/observability/apm/util/trace/types.ts'
   ],
   modulePathIgnorePatterns: ['<rootDir>/dist/'],
+  testPathIgnorePatterns: ['/node_modules/', '\\.mssql\\.spec\\.ts$'],
   coverageDirectory: 'coverage',
   coverageProvider: 'v8',
   moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {

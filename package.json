@@ -26,6 +26,7 @@
     "test:unit:verbose": "yarn test:verbose --watch -c jest-unit.config.ts",
     "test:integration:verbose": "yarn test:verbose --verbose --watch -c jest-integration.config.ts",
     "test:e2e:verbose": "yarn test:verbose --watch -c jest-e2e.config.ts",
+    "test:mssql": "yarn test -c jest-mssql.config.ts",
     "test:coverage": "yarn test --coverage",
     "prepare": "husky",
     "sonar": "docker run --rm --env-file .env -v $(pwd):/usr/src sonarsource/sonar-scanner-cli",
