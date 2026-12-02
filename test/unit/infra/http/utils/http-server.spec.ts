@@ -21,6 +21,7 @@ const close = jest.fn().mockImplementation((callback) => {
 
 const decorateRequest = jest.fn();
 const addContentTypeParser = jest.fn();
+const getDefaultJsonParser = jest.fn();
 const addHook = jest.fn();
 
 // The address is only read once the underlying server actually binds, so the
@@ -49,6 +50,7 @@ const fastifyMock = () => ({
   decorateRequest,
   addHook,
   addContentTypeParser,
+  getDefaultJsonParser,
   server
 });
 

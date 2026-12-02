@@ -96,16 +96,17 @@ export class WebServer {
       done(null, payload);
     });
 
+    // The Fastify parser keeps the prototype poisoning protection and answers
+    // 400 to invalid JSON. The only difference: an empty body is an empty object.
+    const parseJson = fastify.getDefaultJsonParser('error', 'error');
+
     fastify.addContentTypeParser(
       'application/json',
       { parseAs: 'string' },
-      function (_req, body, done) {
+      (request, body, done) => {
         if (!body) return done(null, {});
-        try {
-          done(null, JSON.parse(String(body)));
-        } catch (error) {
-          done(error as Error, undefined);
-        }
+
+        return parseJson(request, String(body), done);
       }
     );
 
