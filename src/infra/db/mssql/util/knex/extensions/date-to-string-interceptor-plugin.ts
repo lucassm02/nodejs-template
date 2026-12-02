@@ -5,7 +5,7 @@ import { isDateValid } from '../utils';
 
 function formatDateEntries([key, value]: [string, unknown]) {
   if (isDateValid(<Date>value)) {
-    const dateToString = format(<Date>value, 'yyyy-MM-dd HH:mm:ss');
+    const dateToString = format(<Date>value, 'yyyy-MM-dd HH:mm:ss.SSS');
     return [key, dateToString];
   }
 
