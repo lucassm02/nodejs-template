@@ -22,6 +22,8 @@ export class WorkerManager {
   private agenda: Promise<AgendaInstance> | null = null;
   private mongoClient: MongoClient | null = null;
   private workerRegistrations: Promise<void>[] = [];
+  private stopping = false;
+  private inFlight = new Set<Promise<void>>();
   private collectionName = 'agenda';
   private workerLoaderOptions: {
     allowAll: boolean;
@@ -89,6 +91,7 @@ export class WorkerManager {
     try {
       await Promise.all(this.workerRegistrations);
       const agenda = await this.getAgenda();
+      this.stopping = false;
       return await agenda.start();
     } catch (error) {
       await this.mongoClient?.close();
@@ -99,6 +102,11 @@ export class WorkerManager {
   }
 
   public async stop() {
+    this.stopping = true;
+    // agenda.stop() unlocks the locked jobs, so a running one could be taken by
+    // another instance: wait for the executions in flight first.
+    await Promise.allSettled(Array.from(this.inFlight));
+
     const agenda = await this.getAgenda();
 
     try {
@@ -149,14 +157,23 @@ export class WorkerManager {
     const agenda = await this.getAgenda();
 
     agenda.define(name, async (job: AgendaJob, done) => {
+      if (this.stopping) {
+        done(new Error('Worker is stopping'));
+        return;
+      }
+
       const { data, repeatInterval } = job.attrs;
       const payload = (data ?? {}) as Record<string, unknown>;
       const payloadToCamelCase = convertSnakeCaseKeysToCamelCase(payload);
+      const execution = this.taskHandler(name, repeatInterval, payload, () =>
+        jobAdapter(...callbacks)(payloadToCamelCase)
+      );
+
+      this.inFlight.add(execution);
       try {
-        await this.taskHandler(name, repeatInterval, payload, () =>
-          jobAdapter(...callbacks)(payloadToCamelCase)
-        );
+        await execution;
       } finally {
+        this.inFlight.delete(execution);
         done();
       }
     });

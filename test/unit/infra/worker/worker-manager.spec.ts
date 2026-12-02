@@ -163,6 +163,50 @@ describe('WorkerManager', () => {
       expect(agendaStopMock).toHaveBeenCalledTimes(1);
       expect(mongoClientCloseMock).toHaveBeenCalledTimes(1);
     });
+
+    const registered = async (job: Function) => {
+      const { sut } = makeSut();
+      sut.makeWorker({ name: 'slow-job' }, job);
+      await sut.start();
+      const [, processor] = agendaDefineMock.mock.calls.at(-1)!;
+      const run = (done: Function) => processor({ attrs: { data: {} } }, done);
+      return { sut, run };
+    };
+
+    it('should wait for the running jobs before stopping agenda', async () => {
+      let finish: () => void = () => undefined;
+      const { sut, run } = await registered(
+        () =>
+          new Promise<void>((resolveJob) => {
+            finish = resolveJob;
+          })
+      );
+      const done = jest.fn();
+      const execution = run(done);
+      await new Promise(setImmediate);
+
+      const stopping = sut.stop();
+      await new Promise(setImmediate);
+
+      expect(agendaStopMock).not.toHaveBeenCalled();
+      finish();
+      await Promise.all([execution, stopping]);
+      expect(done).toHaveBeenCalledWith();
+      expect(agendaStopMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should refuse a job that starts while stopping', async () => {
+      const job = jest.fn();
+      const { sut, run } = await registered(job);
+      const done = jest.fn();
+
+      const stopping = sut.stop();
+      await run(done);
+      await stopping;
+
+      expect(job).not.toHaveBeenCalled();
+      expect(done).toHaveBeenCalledWith(expect.any(Error));
+    });
   });
 
   describe('#makeWorker', () => {
